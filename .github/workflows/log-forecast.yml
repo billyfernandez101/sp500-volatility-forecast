@@ -1,0 +1,51 @@
+name: Log daily forecast
+
+on:
+  schedule:
+    - cron: "0 15 * * 1-5"   # weekdays at 15:00 UTC (10 AM Eastern in winter, 11 AM in summer)
+    - cron: "0 23 * * 1-5"   # a second try in the evening, in case FRED posted late
+  workflow_dispatch:          # adds a "Run workflow" button for manual runs
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-branch
+  cancel-in-progress: false
+
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the code (main branch)
+        uses: actions/checkout@v4
+
+      - name: Check out the data branch
+        uses: actions/checkout@v4
+        with:
+          ref: data
+          path: databranch
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install packages
+        run: pip install requests pandas numpy statsmodels
+
+      - name: Log the forecast
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: python log_forecast.py --out databranch
+
+      - name: Save to the data branch
+        working-directory: databranch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add forecasts
+          if git diff --cached --quiet; then echo "Nothing new to save"; exit 0; fi
+          git commit -m "Forecast for $(tail -n 1 forecasts/vol_forecasts.csv | cut -d, -f2) close"
+          git push
