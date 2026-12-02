@@ -1,0 +1,86 @@
+{
+  "next_day": {
+    "period": "Jan 2021 to Nov 2026",
+    "n_forecasts": 1484,
+    "models": {
+      "VIX (raw)": {
+        "qlike": 1.5942,
+        "vs_raw_vix": 0.0,
+        "p_vs_raw_vix": null
+      },
+      "HAR": {
+        "qlike": 1.5039,
+        "vs_raw_vix": -0.0566,
+        "p_vs_raw_vix": 0.0078
+      },
+      "HAR + events": {
+        "qlike": 1.5471,
+        "vs_raw_vix": -0.0296,
+        "p_vs_raw_vix": 0.2147
+      },
+      "HAR + events + VIX": {
+        "qlike": 1.4972,
+        "vs_raw_vix": -0.0609,
+        "p_vs_raw_vix": 0.0007
+      },
+      "LightGBM": {
+        "qlike": 1.5227,
+        "vs_raw_vix": -0.0449,
+        "p_vs_raw_vix": 0.0207
+      },
+      "VIX, corrected": {
+        "qlike": 1.4753,
+        "vs_raw_vix": -0.0746,
+        "p_vs_raw_vix": 0.0
+      },
+      "Corrected VIX + term structure": {
+        "qlike": 1.4575,
+        "vs_raw_vix": -0.0858,
+        "p_vs_raw_vix": 0.0
+      }
+    },
+    "p_final_vs_corrected_vix": 0.1992
+  },
+  "next_month": {
+    "period": "Jan 2021 to Oct 2026",
+    "n_forecasts": 1464,
+    "models": {
+      "VIX (raw)": {
+        "qlike": 0.2669,
+        "vs_raw_vix": 0.0,
+        "p_vs_raw_vix": null
+      },
+      "HAR": {
+        "qlike": 0.2757,
+        "vs_raw_vix": 0.0331,
+        "p_vs_raw_vix": 0.6003
+      },
+      "HAR + events": {
+        "qlike": 0.3416,
+        "vs_raw_vix": 0.2797,
+        "p_vs_raw_vix": 0.0268
+      },
+      "HAR + events + VIX": {
+        "qlike": 0.3225,
+        "vs_raw_vix": 0.2083,
+        "p_vs_raw_vix": 0.08
+      },
+      "LightGBM": {
+        "qlike": 0.3213,
+        "vs_raw_vix": 0.2038,
+        "p_vs_raw_vix": 0.4762
+      },
+      "VIX, corrected": {
+        "qlike": 0.248,
+        "vs_raw_vix": -0.0709,
+        "p_vs_raw_vix": 0.0753
+      },
+      "Corrected VIX + term structure": {
+        "qlike": 0.2386,
+        "vs_raw_vix": -0.106,
+        "p_vs_raw_vix": 0.2742
+      }
+    },
+    "p_final_vs_corrected_vix": 0.7251
+  }
+}
