@@ -1,0 +1,2 @@
+logged_at_utc,as_of_close,sp500_close,vix,vix3m,model,next_day_vol,next_day_typical_move_pct,next_day_days_used,next_month_vol,next_month_typical_move_pct,next_month_days_used
+2026-12-02T21:26:51+00:00,2026-12-01,7404.2,19.26,20.78,VIX + term structure,15.995,1.008,2510,18.345,5.296,2490
