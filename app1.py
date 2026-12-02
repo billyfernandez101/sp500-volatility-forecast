@@ -26,6 +26,13 @@ st.set_page_config(page_title="S&P 500 Volatility Forecast", layout="centered")
 APP_DIR = Path(__file__).parent
 FRED = "https://api.stlouisfed.org/fred"
 HIGH_INFLATION = 4.0
+MARKET_TZ = "America/New_York"
+
+
+def market_today():
+    """Today's date in New York, where the market and the data releases are scheduled."""
+    return pd.Timestamp.now(tz=MARKET_TZ).normalize().tz_localize(None)
+
 
 # Chart colors: mid-tones that read on both light and dark backgrounds
 BLUE, GRAY, RED, AMBER, GREEN = "#2f6db5", "#8f98a0", "#c0504d", "#c9932e", "#3f8f6b"
@@ -190,7 +197,7 @@ def release_dates(release_id, keep, future):
                   limit=10000, sort_order="asc",
                   include_release_dates_with_no_data="true" if future else "false")
     s = pd.Series(pd.to_datetime([x["date"] for x in fred_get("release/dates", **params)["release_dates"]]))
-    s = s[s >= pd.Timestamp.today().normalize()] if future else s[s >= "2016-01-01"]
+    s = s[s >= market_today()] if future else s[s >= "2016-01-01"]
     # The BLS posts minor updates a few days before (CPI) or after (jobs) some real reports
     grp = s.groupby(s.dt.to_period("M"))
     return list(grp.max() if keep == "last" else grp.min())
@@ -288,7 +295,7 @@ except Exception:
     st.error("The market data service isn't responding right now. Refresh the page in a few minutes.")
     st.stop()
 
-today = pd.Timestamp.today().normalize()
+today = market_today()
 market = d.dropna(subset=["vix", "close"])
 last, as_of = market.iloc[-1], market.index[-1]
 has_slope = not np.isnan(last["slope"])
@@ -300,6 +307,9 @@ vol_day, vol_month = np.sqrt(252 * var_day), np.sqrt(252 * var_month)
 stressed = bool(has_slope and last["slope"] > 0)
 
 st.caption(f"Based on market data through the close on {as_of:%A, %B %-d, %Y}. Updates after each trading day.")
+if len(pd.bdate_range(as_of, today)) > 4:
+    st.warning(f"The latest market data is from {as_of:%B %-d}. FRED may be delayed, so the forecast "
+               "could be out of date.")
 tab_fc, tab_explore, tab_track, tab_about = st.tabs(["Forecast", "Explore", "Track record", "How it works"])
 
 # ===== Forecast =====
@@ -315,12 +325,12 @@ with tab_fc:
     target = "tomorrow" if horizon == "Tomorrow" else "in a month (21 trading days)"
     st.markdown(f"<p class='hero'>The S&amp;P 500 closed at <strong>{last['close']:,.0f}</strong>. "
                 f"The model puts {chance} odds on it closing between <strong>{low:,.0f}</strong> and "
-                f"<strong>{high:,.0f}</strong> {target}, a move of up to "
+                f"<strong>{high:,.0f}</strong> {target}, a range of about "
                 f"<strong>{(np.exp(z * sd) - 1) * 100:.1f}%</strong> either way.</p>",
                 unsafe_allow_html=True)
     st.altair_chart(range_chart(low, last["close"], high, ",.0f"), width="stretch")
     cov = range_coverage(d, models)[f"{'day' if horizon == 'Tomorrow' else 'month'}_{z}"]
-    st.caption(f"Since late 2016, ranges built this way held on {cov:.0%} of days. "
+    st.caption(f"Applying today's model to every day since late 2016, ranges like this held on {cov:.0%} of days. "
                + ("Big surprises happen more often than a bell curve suggests, so wide ranges hold a little "
                   "less often than 19 in 20." if width == "Wide" else
                   "The range is centered on the latest close and says nothing about direction."))
@@ -330,8 +340,8 @@ with tab_fc:
     c1.caption("Annualized, like the VIX")
     c2.metric("Volatility, next month", f"{vol_month:.1f}%")
     gap = last["vix"] - vol_month
-    c2.caption(f"VIX {last['vix']:.1f}, {abs(gap):.1f} points {'higher' if gap > 0 else 'lower'}")
-    c3.metric("Market stress", "Elevated" if stressed else "Normal")
+    c2.caption(f"VIX: {last['vix']:.1f} ({abs(gap):.1f} points {'higher' if gap > 0 else 'lower'})")
+    c3.metric("Market stress", ("Elevated" if stressed else "Normal") if has_slope else "Unknown")
     c3.caption(f"VIX {last['vix']:.1f} vs. 3-month VIX {last['vix3m']:.1f}" if has_slope
                else "3-month VIX unavailable today")
     with st.expander("Why is the forecast below the VIX?" if gap > 0 else "Why is the forecast above the VIX?"):
@@ -349,14 +359,17 @@ with tab_fc:
     try:
         cal = event_calendar()
         upcoming = cal[(cal["date"] >= today) & (cal["date"] <= today + pd.Timedelta(days=45))]
+        feeds_ok = cal["event"].isin(["cpi", "jobs"]).any()
     except Exception:
-        upcoming = pd.DataFrame(columns=["date", "event"])
+        upcoming, feeds_ok = pd.DataFrame(columns=["date", "event"]), False
     if upcoming.empty:
         st.write("No scheduled releases found for the next six weeks.")
     else:
         st.markdown("\n".join(
             f"- **{r.date:%a, %b %-d}** ({when(r.date, today)}): {EVENTS[r.event]['name']}, {EVENTS[r.event]['time']}"
             for r in upcoming.itertuples()))
+    if not feeds_ok:
+        st.caption("CPI and jobs report dates can't be loaded right now, so only Fed decisions are listed.")
     try:
         infl, infl_month = latest_inflation()
         high_infl = infl > HIGH_INFLATION
@@ -390,6 +403,8 @@ with tab_explore:
                                                 var_name="series", value_name="vol").dropna())
     long["series"] = long["series"].map(series_names)
     long = long[long["series"].isin(shown)]
+    if not shown:
+        st.info("Choose at least one line to show.")
     color = alt.Color("series:N", title=None, legend=alt.Legend(orient="top"),
                       scale=alt.Scale(domain=list(series_names.values()), range=[GRAY, BLUE, RED]))
     hover = alt.selection_point(fields=["date"], nearest=True, on="pointerover", empty=False)
@@ -425,9 +440,11 @@ with tab_explore:
     st.subheader("What if the VIX changed?")
     st.write("Move the sliders to see how the forecast responds to the VIX and the 3-month VIX.")
     s1, s2 = st.columns(2)
-    vix_in = s1.slider("VIX", 9.0, 80.0, float(round(last["vix"], 1)), 0.5, key="vix_in")
-    vix3m_default = float(round(last["vix3m"], 1)) if has_slope else float(round(last["vix"] * 1.08, 1))
-    vix3m_in = s2.slider("3-month VIX", 9.0, 80.0, vix3m_default, 0.5, key="vix3m_in")
+    vix_now = float(round(last["vix"], 1))
+    vix3m_default = float(round(last["vix3m"], 1)) if has_slope else vix_now
+    top = float(max(90.0, np.ceil(max(vix_now, vix3m_default) / 10) * 10 + 10))
+    vix_in = s1.slider("VIX", 9.0, top, min(max(vix_now, 9.0), top), 0.5, key="vix_in")
+    vix3m_in = s2.slider("3-month VIX", 9.0, top, min(max(vix3m_default, 9.0), top), 0.5, key="vix3m_in")
     sl = np.log(vix_in) - np.log(vix3m_in)
     wd = np.sqrt(252 * predict(models["y_day"]["full"], np.log(vix_in), sl))
     wm = np.sqrt(252 * predict(models["y_month"]["full"], np.log(vix_in), sl))
