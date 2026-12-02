@@ -132,14 +132,23 @@ def fred_series(series_id, start="2010-01-01"):
 @st.cache_data(ttl=3 * 3600, show_spinner="Loading market data")
 def load_market():
     sp, vix, vix3m = fred_series("SP500"), fred_series("VIXCLS"), fred_series("VXVCLS")
-    d = pd.DataFrame(index=sp.index.union(vix.index).sort_values())
-    d["close"], d["vix"], d["vix3m"] = sp, vix, vix3m
-    d = d[d.index >= sp.index.min()]
+    # Build everything on the S&P 500's own trading days. (Mixing in dates that only one series has
+    # leaves gaps in the returns, and every gap blanks out the next 21 days of realized volatility.)
+    d = pd.DataFrame(index=sp.index)
+    d["close"] = sp
+
+    def align(s):
+        """Fill the occasional missing day with the previous value, but never past the series' last date."""
+        out = s.reindex(d.index).ffill(limit=2)
+        out[out.index > s.index.max()] = np.nan
+        return out
+
+    d["vix"], d["vix3m"] = align(vix), align(vix3m)
     d["ret"] = np.log(d["close"]).diff()
     v = (100 * d["ret"]) ** 2  # daily squared return, in squared percent
     d["y_day"] = v.shift(-1)
     d["y_month"] = v.rolling(21).mean().shift(-21)
-    d["realized_21d"] = np.sqrt(252 * v.rolling(21).mean())
+    d["realized_21d"] = np.sqrt(252 * v.rolling(21, min_periods=18).mean())
     d["log_vix"] = np.log(d["vix"])
     d["slope"] = np.log(d["vix"]) - np.log(d["vix3m"])
     return d
