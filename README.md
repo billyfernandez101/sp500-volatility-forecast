@@ -2,7 +2,7 @@
 
 Daily forecasts of how much the S&P 500 is likely to move over the next trading day and the next month, built on the VIX and corrected for its usual overstatement.
 
-**[Live site]([https://your-app-name.streamlit.app](https://volatility-forecast.streamlit.app/))**
+**[Live site](https://volatility-forecast.streamlit.app/)**
 
 ## The question
 
