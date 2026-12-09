@@ -1,0 +1,30 @@
+name: Keep sites awake
+
+on:
+  schedule:
+    - cron: "23 */4 * * *"   # every 4 hours; Streamlit puts apps to sleep after 12 hours without visitors
+  workflow_dispatch:          # adds a "Run workflow" button for manual runs
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install a headless browser
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Visit the sites
+        env:
+          # Your two site addresses, separated by a space. Replace these with your real ones.
+          APP_URLS: "https://volatility-forecast.streamlit.app https://uchicago-divvy-forecast.streamlit.app"
+        run: python wake_apps.py
